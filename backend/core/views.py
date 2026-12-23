@@ -12,6 +12,7 @@ from django.utils import timezone
 from core.attendance import count_working_days, missed_check_ins
 from core.journal_views import display_names, is_staff, user_tz
 from core.models import Absence, CheckIn, Holiday, Journal
+from core.monthly_views import selected_month
 from project.env import ENV
 
 # a latest journal this many working days old (or older) is flagged as stale
@@ -151,7 +152,8 @@ def dashboard(request: HttpRequest) -> HttpResponse:
 
 @login_required
 def absences(request: HttpRequest, pk: int) -> HttpResponse:
-    """One person's absences this month, with the messages they left.
+    """One person's absences in a month (?month=YYYY-MM, this month by default),
+    with the messages they left.
     Staff can open anyone's; a regular user only their own."""
     viewer = request.user
     assert isinstance(viewer, User)
@@ -161,20 +163,22 @@ def absences(request: HttpRequest, pk: int) -> HttpResponse:
 
     with timezone.override(user_tz(viewer)):
         today = timezone.localdate()
-        month_start = today.replace(day=1)
-        next_month = (month_start + timedelta(days=32)).replace(day=1)
+        month = selected_month(request.GET.get("month"), today)
         holidays = set(
             Holiday.objects.filter(
-                date__gte=month_start, date__lt=next_month
+                date__gte=month.start, date__lte=month.end
             ).values_list("date", flat=True)
         )
         missed = missed_check_ins(
-            [person], month_start, today - timedelta(days=1), holidays
+            [person],
+            month.start,
+            min(month.end, today - timedelta(days=1)),
+            holidays,
         )[person.pk]
         notes: dict[date, Absence] = {
             a.date: a
             for a in Absence.objects.filter(
-                user=person, date__gte=month_start, date__lt=next_month
+                user=person, date__gte=month.start, date__lte=month.end
             ).order_by("date_created")
             if a.date is not None
         }
@@ -187,9 +191,19 @@ def absences(request: HttpRequest, pk: int) -> HttpResponse:
             }
             for d in sorted(missed | set(notes))
         ]
-        later = Absence.objects.filter(user=person, date__gte=next_month).order_by(
-            "date"
+        # planned absences only make sense next to the current month
+        later = (
+            Absence.objects.filter(user=person, date__gt=month.end).order_by("date")
+            if month.is_current
+            else Absence.objects.none()
         )
+        # older absences were saved without the day they were for
+        undated = Absence.objects.filter(
+            user=person,
+            date=None,
+            date_created__date__gte=month.start,
+            date_created__date__lte=month.end,
+        ).order_by("date_created")
 
         return render(
             request,
@@ -197,9 +211,11 @@ def absences(request: HttpRequest, pk: int) -> HttpResponse:
             {
                 "person": person,
                 "name": display_names(User.objects.filter(pk=pk))[pk],
-                "today": today,
+                "month": month,
                 "days": days,
                 "missed": len(missed),
                 "later": later,
+                "undated": undated,
+                "is_staff_view": is_staff(viewer),
             },
         )

@@ -1,0 +1,50 @@
+{% extends "core/base.html" %}
+{% block title %}journal · {{ month.start|date:"F Y" }}{% endblock %}
+{% block content %}
+  <header>
+    <div>
+      <h1>Monthly overview</h1>
+      <p class="muted dateline">{{ working_days }} working day{{ working_days|pluralize }}{% if month.is_current %} so far{% endif %} · {{ holidays }} holiday{{ holidays|pluralize }}</p>
+    </div>
+    {% include "core/_nav.html" with active="monthly" %}
+  </header>
+
+  {% include "core/_months.html" %}
+
+  <div class="card">
+    {% if rows %}
+    <table class="people">
+      <thead>
+        <tr>
+          <th>Person</th>
+          <th class="num">Journals</th>
+          <th class="num" title="Working days with at least one journal, out of the working days expected of them">Days journaled</th>
+          <th class="num" title="Working days before today with no check-in (holidays and days off excluded)">Absences</th>
+          <th class="num" title="Absences they left a message for">With message</th>
+          <th class="num" title="Absences without a message">No message</th>
+        </tr>
+      </thead>
+      {% for r in rows %}
+      <tbody class="person">
+        <tr>
+          <td>
+            <div class="pname">{{ r.name }}{% if not r.is_active %} <span class="pill pill-off">inactive</span>{% endif %}</div>
+            <div class="muted uname">{{ r.username }}</div>
+          </td>
+          <td class="num" data-label="Journals">
+            {% if r.journals %}<a href="{% url 'journal' %}?user={{ r.pk }}&amp;start={{ month.start|date:'Y-m-d' }}&amp;end={{ month.end|date:'Y-m-d' }}" title="Open {{ r.name }}'s journals for {{ month.start|date:'F Y' }}">{{ r.journals }} ↗</a>
+            {% else %}<span class="muted">0</span>{% endif %}
+          </td>
+          <td class="num" data-label="Days journaled">{{ r.days_journaled }} <span class="muted">/ {{ r.days_expected }}</span></td>
+          <td class="num" data-label="Absences"><a href="{% url 'absences' r.pk %}?month={{ month.start|date:'Y-m' }}" title="Open {{ r.name }}'s absences for {{ month.start|date:'F Y' }}">{{ r.absences }} ↗</a></td>
+          <td class="num" data-label="With message">{{ r.with_message }}{% if r.undated %} <span class="muted" title="Older messages saved without the day they were for">+{{ r.undated }} undated</span>{% endif %}</td>
+          <td class="num" data-label="No message">{% if r.no_message %}<span class="warn">{{ r.no_message }}</span>{% else %}<span class="muted">0</span>{% endif %}</td>
+        </tr>
+      </tbody>
+      {% endfor %}
+    </table>
+    {% else %}
+    <div class="empty">Nobody had joined yet.</div>
+    {% endif %}
+  </div>
+{% endblock %}

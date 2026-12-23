@@ -1,0 +1,6 @@
+<nav class="months" aria-label="month">
+  <a href="?month={{ month.previous|date:'Y-m' }}">← {{ month.previous|date:"M Y" }}</a>
+  <strong>{{ month.start|date:"F Y" }}</strong>
+  {% if month.next %}<a href="?month={{ month.next|date:'Y-m' }}">{{ month.next|date:"M Y" }} →</a>
+  <a href="?">This month</a>{% endif %}
+</nav>

@@ -6,7 +6,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.attendance import working_dates
-from core.models import Absence, CheckIn, Journal
+from core.models import Absence, CheckIn, Holiday, Journal
+from core.monthly_views import selected_month
 from discord_bot.utils import parse_absence_date
 from project.env import ENV
 
@@ -253,3 +254,115 @@ class NavRoleTests(TestCase):
                 self.assertContains(r, f'<span class="role">{role}</span>')
             else:
                 self.assertNotContains(r, 'class="role"')
+
+
+def at_noon(day: date) -> datetime:
+    return timezone.make_aware(datetime.combine(day, time(12)))
+
+
+class SelectedMonthTests(TestCase):
+    def test_past_month_and_year_boundary(self):
+        month = selected_month("2025-12", date(2026, 3, 15))
+        self.assertEqual(month.start, date(2025, 12, 1))
+        self.assertEqual(month.end, date(2025, 12, 31))
+        self.assertEqual(month.previous, date(2025, 11, 1))
+        self.assertEqual(month.next, date(2026, 1, 1))
+
+    def test_falls_back_to_current_month(self):
+        for value in (None, "", "nope", "2026-13", "2026-04", "0001-01"):
+            month = selected_month(value, date(2026, 3, 15))
+            self.assertEqual(month.start, date(2026, 3, 1), value)
+            self.assertTrue(month.is_current)
+
+
+class MonthlyPageTests(TestCase):
+    """June 2026: the 1st is a Monday; 2 June is a holiday."""
+
+    @classmethod
+    def setUpTestData(cls):
+        joined = at_noon(date(2026, 1, 1))
+        cls.boss = User.objects.create_user(
+            "boss", password="pw", is_staff=True, date_joined=joined
+        )
+        cls.alice = User.objects.create_user("alice", password="pw", date_joined=joined)
+        cls.gone = User.objects.create_user(
+            "gone", password="pw", date_joined=joined, is_active=False
+        )
+        cls.new = User.objects.create_user(
+            "newbie", password="pw", date_joined=at_noon(date(2026, 7, 5))
+        )
+        Holiday.objects.create(
+            created_by=cls.boss, date=date(2026, 6, 2), description="holiday"
+        )
+        cls.working = sorted(
+            working_dates(date(2026, 6, 1), date(2026, 6, 30), {date(2026, 6, 2)})
+        )
+        # alice is away on the last two working days and explains only one
+        for day in cls.working[:-2]:
+            CheckIn.objects.create(user=cls.alice, date_created=at_noon(day))
+        Absence.objects.create(user=cls.alice, date=cls.working[-1], message="DENTIST")
+        Absence.objects.create(
+            user=cls.alice, date_created=at_noon(date(2026, 6, 10)), message="OLD-STYLE"
+        )
+        # two journals on one day, one on the holiday, one in another month
+        for day in (cls.working[0], cls.working[0], date(2026, 6, 2)):
+            Journal.objects.create(
+                user=cls.alice, message="JUNE", date_created=at_noon(day)
+            )
+        Journal.objects.create(
+            user=cls.alice, message="JULY", date_created=at_noon(date(2026, 7, 1))
+        )
+        # left after the third working day, having missed the second
+        for day in (cls.working[0], cls.working[2]):
+            CheckIn.objects.create(user=cls.gone, date_created=at_noon(day))
+
+    def rows(self, month: str):
+        self.client.force_login(self.boss)
+        r = self.client.get(reverse("monthly"), {"month": month})
+        self.assertEqual(r.status_code, 200)
+        return r, {row["username"]: row for row in r.context["rows"]}
+
+    def test_staff_only(self):
+        self.assertEqual(self.client.get(reverse("monthly")).status_code, 302)
+        self.client.force_login(self.alice)
+        self.assertEqual(self.client.get(reverse("monthly")).status_code, 403)
+        r = self.client.get(reverse("dashboard"))
+        self.assertNotContains(r, reverse("monthly"))
+        self.client.force_login(self.boss)
+        r = self.client.get(reverse("dashboard"))
+        self.assertContains(r, reverse("monthly"))
+
+    def test_counts_journals_and_absences(self):
+        r, rows = self.rows("2026-06")
+        alice = rows["alice"]
+        self.assertEqual(alice["journals"], 3)
+        self.assertEqual(alice["days_journaled"], 1)  # the holiday doesn't count
+        self.assertEqual(alice["days_expected"], len(self.working))
+        self.assertEqual(alice["absences"], 2)
+        self.assertEqual(alice["with_message"], 1)
+        self.assertEqual(alice["no_message"], 1)
+        self.assertEqual(alice["undated"], 1)
+        self.assertContains(
+            r, f"?user={self.alice.pk}&amp;start=2026-06-01&amp;end=2026-06-30"
+        )
+        self.assertContains(
+            r, reverse("absences", args=[self.alice.pk]) + "?month=2026-06"
+        )
+
+    def test_people_who_left_or_had_not_joined(self):
+        _, rows = self.rows("2026-06")
+        self.assertNotIn("newbie", rows)
+        self.assertEqual(rows["gone"]["absences"], 1)  # nothing after they left
+        _, rows = self.rows("2026-05")
+        self.assertNotIn("gone", rows)
+
+    def test_absences_page_shows_the_chosen_month(self):
+        self.client.force_login(self.boss)
+        url = reverse("absences", args=[self.alice.pk])
+        r = self.client.get(url, {"month": "2026-06"})
+        self.assertEqual(r.context["missed"], 2)
+        self.assertContains(r, "DENTIST")
+        self.assertContains(r, "OLD-STYLE")
+        r = self.client.get(url, {"month": "2026-05"})
+        self.assertNotContains(r, "DENTIST")
+        self.assertNotContains(r, "OLD-STYLE")

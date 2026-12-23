@@ -4,12 +4,13 @@
   <header>
     <div>
       <h1>{{ name }} · absences</h1>
-      <p class="muted dateline">{{ today|date:"F Y" }} · {{ missed }} working day{{ missed|pluralize }} without a check-in so far</p>
+      <p class="muted dateline">{{ missed }} working day{{ missed|pluralize }} without a check-in{% if month.is_current %} so far{% endif %}</p>
     </div>
     {% include "core/_nav.html" with active="" %}
   </header>
 
-  <p><a href="{% url 'dashboard' %}">← Back to summary</a></p>
+  <p>{% if is_staff_view %}<a href="{% url 'monthly' %}?month={{ month.start|date:'Y-m' }}">← Back to monthly</a>{% else %}<a href="{% url 'dashboard' %}">← Back to summary</a>{% endif %}</p>
+  {% include "core/_months.html" %}
 
   <div class="card">
     {% if days %}
@@ -31,9 +32,23 @@
       </tbody>
     </table>
     {% else %}
-    <div class="empty">No absences this month.</div>
+    <div class="empty">No absences in {{ month.start|date:"F Y" }}.</div>
     {% endif %}
   </div>
+
+  {% if undated %}
+  <h2>Undated <span class="muted">(older messages saved without the day they were for)</span></h2>
+  <div class="card">
+    <table>
+      <thead><tr><th>Sent</th><th>Days</th><th>Message</th></tr></thead>
+      <tbody>
+        {% for a in undated %}
+        <tr><td>{{ a.date_created|date:"Y-m-d" }}</td><td>{{ a.days }}</td><td class="ugc">{{ a.message|linebreaksbr }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
 
   {% if later %}
   <h2>Planned after this month</h2>
