@@ -18,10 +18,7 @@
         <tr>
           <th>Person</th>
           <th class="num">Journals</th>
-          <th class="num" title="Working days with at least one journal, out of the working days expected of them">Days journaled</th>
           <th class="num" title="Working days before today with no check-in (holidays and days off excluded)">Absences</th>
-          <th class="num" title="Absences they left a message for">With message</th>
-          <th class="num" title="Absences without a message">No message</th>
         </tr>
       </thead>
       {% for r in rows %}
@@ -35,10 +32,7 @@
             {% if r.journals %}<a href="{% url 'journal' %}?user={{ r.pk }}&amp;start={{ month.start|date:'Y-m-d' }}&amp;end={{ month.end|date:'Y-m-d' }}" title="Open {{ r.name }}'s journals for {{ month.start|date:'F Y' }}">{{ r.journals }} ↗</a>
             {% else %}<span class="muted">0</span>{% endif %}
           </td>
-          <td class="num" data-label="Days journaled">{{ r.days_journaled }} <span class="muted">/ {{ r.days_expected }}</span></td>
           <td class="num" data-label="Absences"><a href="{% url 'absences' r.pk %}?month={{ month.start|date:'Y-m' }}" title="Open {{ r.name }}'s absences for {{ month.start|date:'F Y' }}">{{ r.absences }} ↗</a></td>
-          <td class="num" data-label="With message">{{ r.with_message }}{% if r.undated %} <span class="muted" title="Older messages saved without the day they were for">+{{ r.undated }} undated</span>{% endif %}</td>
-          <td class="num" data-label="No message">{% if r.no_message %}<span class="warn">{{ r.no_message }}</span>{% else %}<span class="muted">0</span>{% endif %}</td>
         </tr>
       </tbody>
       {% endfor %}
