@@ -23,6 +23,7 @@ class Environment(BaseSettings):
     JOURNAL_DISCORD_CHANNEL_ID: int = 0
     HOLIDAY_DISCORD_CHANNEL_ID: int = 0
     SUMMARY_DISCORD_CHANNEL_ID: int = 0
+    ISSUES_DISCORD_CHANNEL_ID: int = 0
 
     @property
     def weekly_off_days(self) -> set[int]:

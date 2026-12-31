@@ -19,13 +19,14 @@ from django.contrib import admin
 from django.contrib.auth import views as auth_views
 from django.urls import path, reverse_lazy
 
-from core import journal_views, monthly_views
+from core import issue_views, journal_views, monthly_views
 from core.views import absences, dashboard
 
 urlpatterns = [
     path("", dashboard, name="dashboard"),
     path("journal/", journal_views.journal, name="journal"),
     path("monthly/", monthly_views.monthly, name="monthly"),
+    path("issues/", issue_views.issues, name="issues"),
     path("absences/<int:pk>/", absences, name="absences"),
     path(
         "login/",

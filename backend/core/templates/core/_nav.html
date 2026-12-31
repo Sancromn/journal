@@ -2,6 +2,7 @@
   <span class="nav-pages">
     <a href="{% url 'dashboard' %}"{% if active == "dashboard" %} aria-current="page"{% endif %}>Summary</a>
     <a href="{% url 'journal' %}"{% if active == "journal" %} aria-current="page"{% endif %}>My journal</a>
+    <a href="{% url 'issues' %}"{% if active == "issues" %} aria-current="page"{% endif %}>Issues</a>
     {% if user.is_staff or user.is_superuser %}<a href="{% url 'monthly' %}"{% if active == "monthly" %} aria-current="page"{% endif %}>Monthly</a>{% endif %}
   </span>
   <span class="nav-account">
