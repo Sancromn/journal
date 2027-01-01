@@ -19,6 +19,8 @@ class UserDetail(models.Model):
     timezone = models.CharField(
         max_length=50, choices=TIMEZONE_CHOICES, default="Asia/Kathmandu"
     )
+    # set with the `github <username>` command; used to assign github issues
+    github_username = models.CharField(max_length=39, default="", blank=True)
 
     def __str__(self):
         return f"{self.user.username} detail"
@@ -76,6 +78,8 @@ class Project(models.Model):
         null=True,
         blank=True,
     )
+    # "owner/repo" whose issues are synced with this project, if any
+    github_repo = models.CharField(max_length=140, default="", blank=True)
     date_created = models.DateTimeField(default=timezone.now)
 
     def __str__(self):
@@ -90,14 +94,64 @@ class Issue(models.Model):
     project = models.ForeignKey(
         Project, on_delete=models.CASCADE, related_name="issues"
     )
+    OPEN = "open"
+    CLOSED = "closed"
+    STATUS_CHOICES = [(OPEN, "Open"), (CLOSED, "Closed")]
+
+    DISCORD = "discord"
+    GITHUB = "github"
+    SOURCE_CHOICES = [(DISCORD, "Discord"), (GITHUB, "GitHub")]
+
+    project = models.ForeignKey(
+        Project, on_delete=models.CASCADE, related_name="issues"
+    )
     # issues and feature requests share one table, so they share one numbering
     kind = models.CharField(max_length=10, choices=KIND_CHOICES, default=ISSUE)
-    reported_by = models.ForeignKey(User, on_delete=models.CASCADE)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=OPEN)
+    source = models.CharField(max_length=10, choices=SOURCE_CHOICES, default=DISCORD)
+    # empty for issues opened on github by someone without a journal account
+    reported_by = models.ForeignKey(
+        User, on_delete=models.CASCADE, null=True, blank=True
+    )
+    # github login of whoever opened it on github
+    github_author = models.CharField(max_length=39, default="", blank=True)
     date_created = models.DateTimeField(default=timezone.now)
     message = models.TextField(default="", blank=True)
 
+    # the github issue this is linked to, if any
+    github_repo = models.CharField(max_length=140, default="", blank=True)
+    github_number = models.PositiveIntegerField(null=True, blank=True)
+    # changes made here (created, closed, reassigned) not yet sent to github
+    github_pending = models.BooleanField(default=False)
+    # why the last attempt to send it to github failed, and when that was
+    github_error = models.TextField(default="", blank=True)
+    github_failed_at = models.DateTimeField(null=True, blank=True)
+    # opened on github and not yet posted in the discord issues channel
+    discord_pending = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["github_repo", "github_number"],
+                condition=models.Q(github_number__isnull=False),
+                name="unique_github_issue",
+            )
+        ]
+
     def __str__(self):
         return f"Issue #{self.pk}"
+
+    @property
+    def github_url(self) -> str:
+        if not self.github_number:
+            return ""
+        return f"https://github.com/{self.github_repo}/issues/{self.github_number}"
+
+    @property
+    def reporter_name(self) -> str:
+        if self.reported_by:
+            return self.reported_by.username
+        return f"{self.github_author} (GitHub)" if self.github_author else "unknown"
 
 
 class Message(models.Model):

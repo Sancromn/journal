@@ -25,6 +25,15 @@ class Environment(BaseSettings):
     SUMMARY_DISCORD_CHANNEL_ID: int = 0
     ISSUES_DISCORD_CHANNEL_ID: int = 0
 
+    # github sync for the issues channel (off while GITHUB_TOKEN is empty)
+    # token with read/write access to issues (and webhooks, to set them up)
+    GITHUB_TOKEN: str = ""
+    # shared secret that github signs its webhook calls with
+    GITHUB_WEBHOOK_SECRET: str = ""
+    # public url of /github/webhook/, e.g. https://journal.example.com/github/webhook/
+    # when set, `project link` adds the webhook to the repo itself
+    GITHUB_WEBHOOK_URL: str = ""
+
     @property
     def weekly_off_days(self) -> set[int]:
         return {int(d) for d in self.WEEKLY_OFF_DAYS.split(",") if d.strip()}

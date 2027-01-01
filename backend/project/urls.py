@@ -20,6 +20,7 @@ from django.contrib.auth import views as auth_views
 from django.urls import path, reverse_lazy
 
 from core import issue_views, journal_views, monthly_views
+from core.github_webhook import github_webhook
 from core.views import absences, dashboard
 
 urlpatterns = [
@@ -27,6 +28,7 @@ urlpatterns = [
     path("journal/", journal_views.journal, name="journal"),
     path("monthly/", monthly_views.monthly, name="monthly"),
     path("issues/", issue_views.issues, name="issues"),
+    path("github/webhook/", github_webhook, name="github_webhook"),
     path("absences/<int:pk>/", absences, name="absences"),
     path(
         "login/",

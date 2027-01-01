@@ -26,6 +26,13 @@
         {% endfor %}
       </select>
     </label>
+    <label>Status
+      <select name="status">
+        <option value="open"{% if filters.status == "open" %} selected{% endif %}>Open</option>
+        <option value="closed"{% if filters.status == "closed" %} selected{% endif %}>Closed</option>
+        <option value="all"{% if filters.status == "all" %} selected{% endif %}>All</option>
+      </select>
+    </label>
     <noscript><button class="btn" type="submit">Filter</button></noscript>
   </form>
 
@@ -34,15 +41,16 @@
     <div class="card">
       {% if rows %}
       <table>
-        <thead><tr><th class="num">#</th><th>Type</th><th>Project</th><th>Assigned to</th><th>Issue</th><th>Reported by</th><th>Reported</th></tr></thead>
+        <thead><tr><th class="num">#</th><th>GitHub</th><th>Type</th><th>Project</th><th>Assigned to</th><th>Issue</th><th>Reported by</th><th>Reported</th></tr></thead>
         <tbody>
           {% for r in rows %}
           <tr>
             <td class="num muted">{{ r.issue.pk }}</td>
+            <td>{% if r.issue.github_number %}<a href="{{ r.issue.github_url }}">#{{ r.issue.github_number }} ↗</a>{% elif r.issue.github_pending %}<span class="muted" title="{{ r.issue.github_error|default:'Waiting to be sent' }}">pending</span>{% else %}<span class="muted">—</span>{% endif %}</td>
             <td>{% if r.issue.kind == "feature" %}<span class="pill pill-in">Feature</span>{% else %}<span class="pill pill-out">Issue</span>{% endif %}</td>
             <td><span class="pill pill-off">{{ r.issue.project.name }}</span></td>
             <td>{% if r.assignee %}{{ r.assignee }}{% else %}<span class="muted">Unassigned</span>{% endif %}</td>
-            <td class="ugc issue-text">{{ r.issue.message|linebreaksbr }}</td>
+            <td class="ugc issue-text">{{ r.issue.message|linebreaksbr }}{% if r.issue.status == "closed" %} <span class="pill pill-off">closed</span>{% endif %}</td>
             <td>{{ r.reported_by }}</td>
             <td class="muted">{{ r.issue.date_created|date:"Y-m-d H:i" }}</td>
           </tr>
@@ -50,9 +58,9 @@
         </tbody>
       </table>
       {% elif filters.show == "mine" %}
-      <div class="empty">No issues or features are assigned to you{% if filters.project %} in {{ filters.project }}{% endif %}.</div>
+      <div class="empty">No {% if filters.status != "all" %}{{ filters.status }} {% endif %}issues or features are assigned to you{% if filters.project %} in {{ filters.project }}{% endif %}.</div>
       {% else %}
-      <div class="empty">No issues or features{% if filters.project %} in {{ filters.project }}{% endif %}.</div>
+      <div class="empty">No {% if filters.status != "all" %}{{ filters.status }} {% endif %}issues or features{% if filters.project %} in {{ filters.project }}{% endif %}.</div>
       {% endif %}
     </div>
   </section>

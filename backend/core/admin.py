@@ -17,7 +17,7 @@ from .models import (
 
 @admin.register(UserDetail)
 class UserDetailAdmin(DjangoQLSearchMixin, admin.ModelAdmin[UserDetail]):
-    list_display = ("id", "user", "name", "timezone")
+    list_display = ("id", "user", "name", "timezone", "github_username")
     autocomplete_fields = ("user",)
 
 
@@ -94,13 +94,31 @@ class WebhookAdmin(DjangoQLSearchMixin, admin.ModelAdmin[Webhook]):
 
 @admin.register(Project)
 class ProjectAdmin(DjangoQLSearchMixin, admin.ModelAdmin[Project]):
-    list_display = ("id", "name", "assignee", "date_created")
+    list_display = ("id", "name", "assignee", "github_repo", "date_created")
     search_fields = ("name",)
     autocomplete_fields = ("assignee",)
 
 
 @admin.register(Issue)
 class IssueAdmin(DjangoQLSearchMixin, admin.ModelAdmin[Issue]):
-    list_display = ("id", "kind", "project", "message", "reported_by", "date_created")
-    list_filter = ("kind", "project", "date_created")
+    list_display = (
+        "id",
+        "kind",
+        "status",
+        "project",
+        "message",
+        "reported_by",
+        "github_number",
+        "github_pending",
+        "date_created",
+    )
+    list_filter = (
+        "kind",
+        "status",
+        "source",
+        "github_pending",
+        "discord_pending",
+        "project",
+        "date_created",
+    )
     autocomplete_fields = ("project", "reported_by")
