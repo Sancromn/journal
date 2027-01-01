@@ -22,6 +22,7 @@ from discord_bot.commands.holidays import (  # noqa: E402
     create_holiday,
     list_upcoming_holidays,
 )
+from discord_bot.commands.issues import handle_issue_command  # noqa: E402
 from discord_bot.commands.journals import create_journal  # noqa: E402
 from discord_bot.commands.summary import summary  # noqa: E402
 
@@ -181,6 +182,10 @@ class MyClient(discord.Client):
                 if message.content.lower() == "summary":
                     return await summary(user, message)
                 return
+
+            # handle issues
+            if message.channel.id == ENV.ISSUES_DISCORD_CHANNEL_ID:
+                return await handle_issue_command(user, message)
 
         except Exception:
             logger.exception("An unexpected error occured. Please check the logs.")

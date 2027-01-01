@@ -65,6 +65,41 @@ class Holiday(models.Model):
         return self.description
 
 
+class Project(models.Model):
+    # lowercase, used as "-name" when reporting an issue
+    name = models.CharField(max_length=100, unique=True)
+    # the issues of the project are assigned to this user
+    assignee = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        related_name="assigned_projects",
+        null=True,
+        blank=True,
+    )
+    date_created = models.DateTimeField(default=timezone.now)
+
+    def __str__(self):
+        return self.name
+
+
+class Issue(models.Model):
+    ISSUE = "issue"
+    FEATURE = "feature"
+    KIND_CHOICES = [(ISSUE, "Issue"), (FEATURE, "Feature request")]
+
+    project = models.ForeignKey(
+        Project, on_delete=models.CASCADE, related_name="issues"
+    )
+    # issues and feature requests share one table, so they share one numbering
+    kind = models.CharField(max_length=10, choices=KIND_CHOICES, default=ISSUE)
+    reported_by = models.ForeignKey(User, on_delete=models.CASCADE)
+    date_created = models.DateTimeField(default=timezone.now)
+    message = models.TextField(default="", blank=True)
+
+    def __str__(self):
+        return f"Issue #{self.pk}"
+
+
 class Message(models.Model):
     id = models.BigIntegerField(primary_key=True)
     journal = models.ForeignKey(

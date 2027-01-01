@@ -6,7 +6,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.attendance import working_dates
-from core.models import Absence, CheckIn, Holiday, Journal
+from core.models import Absence, CheckIn, Holiday, Issue, Journal, Project
 from core.monthly_views import selected_month
 from discord_bot.utils import parse_absence_date
 from project.env import ENV
@@ -361,3 +361,71 @@ class MonthlyPageTests(TestCase):
         r = self.client.get(url, {"month": "2026-05"})
         self.assertNotContains(r, "DENTIST")
         self.assertNotContains(r, "OLD-STYLE")
+
+
+class IssuePageTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = User.objects.create_user("alice", password="pw")
+        cls.bob = User.objects.create_user("bob", password="pw")
+        videoplane = Project.objects.create(name="videoplane", assignee=cls.alice)
+        website = Project.objects.create(name="website")
+        Issue.objects.create(
+            project=videoplane, reported_by=cls.bob, message="videoplane not working"
+        )
+        Issue.objects.create(project=website, reported_by=cls.alice, message="404 page")
+        Issue.objects.create(
+            project=website,
+            reported_by=cls.bob,
+            message="dark mode please",
+            kind=Issue.FEATURE,
+        )
+
+    def test_requires_login(self):
+        r = self.client.get(reverse("issues"))
+        self.assertEqual(r.status_code, 302)
+
+    def test_defaults_to_issues_assigned_to_me(self):
+        self.client.force_login(self.alice)
+        r = self.client.get(reverse("issues"))
+        self.assertContains(r, "videoplane not working")
+        self.assertNotContains(r, "404 page")
+        self.assertContains(r, "1 issue · 0 features<")
+
+        self.client.force_login(self.bob)
+        r = self.client.get(reverse("issues"))
+        self.assertContains(r, "No issues or features are assigned to you.")
+
+    def test_everyone_and_project_filter(self):
+        self.client.force_login(self.bob)
+        r = self.client.get(reverse("issues"), {"show": "all"})
+        self.assertContains(r, "videoplane not working")
+        self.assertContains(r, "404 page")
+        self.assertContains(r, "Unassigned")
+
+        self.assertContains(r, "2 issues · 1 feature<")
+
+        r = self.client.get(reverse("issues"), {"show": "all", "project": "website"})
+        self.assertContains(r, "1 issue · 1 feature<")
+        self.assertNotContains(r, "videoplane not working")
+        self.assertContains(r, "404 page")
+        self.assertContains(r, "dark mode please")
+        self.assertContains(r, '<span class="pill pill-in">Feature</span>')
+
+    def test_page_is_read_only(self):
+        self.client.force_login(self.alice)
+        r = self.client.post(reverse("issues"), {"message": "hi"})
+        self.assertEqual(r.status_code, 405)
+        self.assertEqual(Issue.objects.count(), 3)
+
+    def test_nav_links_to_issues(self):
+        self.client.force_login(self.bob)
+        r = self.client.get(reverse("dashboard"))
+        self.assertContains(r, f'href="{reverse("issues")}"')
+
+    def test_admin_lists_projects_and_issues(self):
+        admin = User.objects.create_superuser("root", "root@example.com", "pw")
+        self.client.force_login(admin)
+        for name in ("project", "issue"):
+            r = self.client.get(reverse(f"admin:core_{name}_changelist"))
+            self.assertEqual(r.status_code, 200, name)

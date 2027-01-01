@@ -5,8 +5,10 @@ from .models import (
     Absence,
     CheckIn,
     Holiday,
+    Issue,
     Journal,
     Message,
+    Project,
     Token,
     UserDetail,
     Webhook,
@@ -88,3 +90,17 @@ class TokenAdmin(DjangoQLSearchMixin, admin.ModelAdmin[Token]):
 @admin.register(Webhook)
 class WebhookAdmin(DjangoQLSearchMixin, admin.ModelAdmin[Webhook]):
     list_display = ["webhook_url", "date_created"]
+
+
+@admin.register(Project)
+class ProjectAdmin(DjangoQLSearchMixin, admin.ModelAdmin[Project]):
+    list_display = ("id", "name", "assignee", "date_created")
+    search_fields = ("name",)
+    autocomplete_fields = ("assignee",)
+
+
+@admin.register(Issue)
+class IssueAdmin(DjangoQLSearchMixin, admin.ModelAdmin[Issue]):
+    list_display = ("id", "kind", "project", "message", "reported_by", "date_created")
+    list_filter = ("kind", "project", "date_created")
+    autocomplete_fields = ("project", "reported_by")

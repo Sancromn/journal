@@ -1,0 +1,59 @@
+{% extends "core/base.html" %}
+{% block title %}journal · issues{% endblock %}
+{% block content %}
+  <header>
+    <div>
+      <h1>Issues</h1>
+      <p class="muted dateline">issues and feature requests from the discord issues channel</p>
+    </div>
+    {% include "core/_nav.html" with active="issues" %}
+  </header>
+
+  <form class="filters" method="get" action="{% url 'issues' %}" autocomplete="off"
+        hx-get="{% url 'issues' %}" hx-target="#issues" hx-select="#issues" hx-swap="outerHTML" hx-push-url="true"
+        hx-trigger="change, submit">
+    <label>Show
+      <select name="show">
+        <option value="mine"{% if filters.show == "mine" %} selected{% endif %}>Assigned to me</option>
+        <option value="all"{% if filters.show == "all" %} selected{% endif %}>Everyone</option>
+      </select>
+    </label>
+    <label>Project
+      <select name="project">
+        <option value="">All projects</option>
+        {% for p in projects %}
+        <option value="{{ p.name }}"{% if filters.project == p.name %} selected{% endif %}>{{ p.name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <noscript><button class="btn" type="submit">Filter</button></noscript>
+  </form>
+
+  <section id="issues" aria-live="polite">
+    <p class="muted count">{{ counts.issue }} issue{{ counts.issue|pluralize }} · {{ counts.feature }} feature{{ counts.feature|pluralize }}</p>
+    <div class="card">
+      {% if rows %}
+      <table>
+        <thead><tr><th class="num">#</th><th>Type</th><th>Project</th><th>Assigned to</th><th>Issue</th><th>Reported by</th><th>Reported</th></tr></thead>
+        <tbody>
+          {% for r in rows %}
+          <tr>
+            <td class="num muted">{{ r.issue.pk }}</td>
+            <td>{% if r.issue.kind == "feature" %}<span class="pill pill-in">Feature</span>{% else %}<span class="pill pill-out">Issue</span>{% endif %}</td>
+            <td><span class="pill pill-off">{{ r.issue.project.name }}</span></td>
+            <td>{% if r.assignee %}{{ r.assignee }}{% else %}<span class="muted">Unassigned</span>{% endif %}</td>
+            <td class="ugc issue-text">{{ r.issue.message|linebreaksbr }}</td>
+            <td>{{ r.reported_by }}</td>
+            <td class="muted">{{ r.issue.date_created|date:"Y-m-d H:i" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% elif filters.show == "mine" %}
+      <div class="empty">No issues or features are assigned to you{% if filters.project %} in {{ filters.project }}{% endif %}.</div>
+      {% else %}
+      <div class="empty">No issues or features{% if filters.project %} in {{ filters.project }}{% endif %}.</div>
+      {% endif %}
+    </div>
+  </section>
+{% endblock %}
