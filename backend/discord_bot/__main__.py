@@ -19,6 +19,7 @@ from django.contrib.auth.models import User  # noqa: E402
 from core.models import Absence, CheckIn, Holiday, Journal, Message  # noqa: E402
 from discord_bot.commands.absences import create_absence  # noqa: E402
 from discord_bot.commands.check_ins import create_check_in  # noqa: E402
+from discord_bot.commands.help import is_help_request, send_help  # noqa: E402
 from discord_bot.commands.holidays import (  # noqa: E402
     create_holiday,
     list_upcoming_holidays,
@@ -164,6 +165,10 @@ class MyClient(discord.Client):
             # don't respond to ourselves
             if message.author == self.user:
                 return
+
+            # "@journal help" works in any channel, for anyone
+            if self.user and is_help_request(message, self.user):
+                return await send_help(message)
 
             # check if user exists (matched exactly on discord username)
             try:

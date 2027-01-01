@@ -25,6 +25,10 @@ is only accepted if its author's Discord username matches a Django username.
 If you edit or delete a message in the check-in, absence, journal or holiday
 channel, the bot updates or deletes the matching record.
 
+Tag the bot with `help` (e.g. `@journal help`) in any channel to get a guide
+to every channel and command, including GitHub sync. Anyone can ask, even
+without a journal account.
+
 **Issues channel commands**
 
 ```

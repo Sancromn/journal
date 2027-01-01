@@ -1,10 +1,12 @@
+from types import SimpleNamespace
 from typing import cast
 
 import discord
 from django.contrib.auth.models import User
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 
 from core.models import Issue, Project
+from discord_bot.commands.help import help_embed, is_help_request
 from discord_bot.commands.issues import handle_issue_command
 
 
@@ -242,3 +244,48 @@ class IssueCommandTests(TestCase):
             self.assertEqual(len(message.channel.sent), 1, content)
         message = await self.run_command(self.bob, "hello")
         self.assertIn("issues <what's wrong> -<project>", self.reply_text(message))
+
+
+class FakeRole:
+    def __init__(self, bot_id: int | None):
+        self.tags = SimpleNamespace(bot_id=bot_id) if bot_id else None
+
+
+class HelpTests(SimpleTestCase):
+    bot = FakeMember(99, "journal")
+
+    def is_help(
+        self,
+        content: str,
+        mentions: list[FakeMember] | None = None,
+        roles: list[FakeRole] | None = None,
+    ) -> bool:
+        message = SimpleNamespace(
+            content=content, mentions=mentions or [], role_mentions=roles or []
+        )
+        return is_help_request(
+            cast(discord.Message, message), cast(discord.abc.User, self.bot)
+        )
+
+    def test_tagging_the_bot_with_help(self):
+        self.assertTrue(self.is_help("<@99> help", [self.bot]))
+        self.assertTrue(self.is_help("<@!99>   HELP ", [self.bot]))
+        self.assertTrue(self.is_help("help <@99>", [self.bot]))
+
+    def test_tagging_the_bots_role_with_help(self):
+        self.assertTrue(self.is_help("<@&5> help", roles=[FakeRole(bot_id=99)]))
+        self.assertFalse(self.is_help("<@&5> help", roles=[FakeRole(bot_id=None)]))
+
+    def test_not_help(self):
+        self.assertFalse(self.is_help("help"))
+        self.assertFalse(self.is_help("<@7> help", [FakeMember(7, "alice")]))
+        self.assertFalse(self.is_help("<@99>", [self.bot]))
+        self.assertFalse(self.is_help("<@99> help me with the login", [self.bot]))
+
+    def test_help_fits_discord_limits(self):
+        embed = help_embed()
+        self.assertLessEqual(len(embed), 6000)
+        self.assertLessEqual(len(embed.fields), 25)
+        for field in embed.fields:
+            self.assertLessEqual(len(field.value or ""), 1024)
+        self.assertIn("github <username>", str(embed.to_dict()))
