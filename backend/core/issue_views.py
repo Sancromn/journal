@@ -24,6 +24,10 @@ def issues(request: HttpRequest) -> HttpResponse:
     assert isinstance(viewer, User)
 
     show = "all" if request.GET.get("show") == "all" else "mine"
+    # open by default, like `list` in the channel
+    status = request.GET.get("status", Issue.OPEN)
+    if status not in (Issue.OPEN, Issue.CLOSED, "all"):
+        status = Issue.OPEN
     projects = list(Project.objects.order_by("name"))
     wanted = request.GET.get("project", "")
     project = next((p for p in projects if p.name == wanted), None)
@@ -35,9 +39,11 @@ def issues(request: HttpRequest) -> HttpResponse:
         qs = qs.filter(project__assignee=viewer)
     if project:
         qs = qs.filter(project=project)
+    if status != "all":
+        qs = qs.filter(status=status)
     found = list(qs)
 
-    people = {i.reported_by.pk for i in found} | {
+    people = {i.reported_by.pk for i in found if i.reported_by} | {
         i.project.assignee.pk for i in found if i.project.assignee
     }
     names = display_names(User.objects.filter(pk__in=people))
@@ -45,7 +51,9 @@ def issues(request: HttpRequest) -> HttpResponse:
         {
             "issue": i,
             "assignee": names[i.project.assignee.pk] if i.project.assignee else "",
-            "reported_by": names[i.reported_by.pk],
+            "reported_by": names[i.reported_by.pk]
+            if i.reported_by
+            else i.reporter_name,
         }
         for i in found
     ]
@@ -61,6 +69,10 @@ def issues(request: HttpRequest) -> HttpResponse:
                     "feature": sum(i.kind == Issue.FEATURE for i in found),
                 },
                 "projects": projects,
-                "filters": {"show": show, "project": project.name if project else ""},
+                "filters": {
+                    "show": show,
+                    "project": project.name if project else "",
+                    "status": status,
+                },
             },
         )

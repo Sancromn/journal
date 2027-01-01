@@ -394,7 +394,7 @@ class IssuePageTests(TestCase):
 
         self.client.force_login(self.bob)
         r = self.client.get(reverse("issues"))
-        self.assertContains(r, "No issues or features are assigned to you.")
+        self.assertContains(r, "No open issues or features are assigned to you.")
 
     def test_everyone_and_project_filter(self):
         self.client.force_login(self.bob)

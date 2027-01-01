@@ -3,6 +3,7 @@ import os
 
 import discord
 import django
+from discord.ext import tasks
 
 from project.env import ENV
 
@@ -25,6 +26,7 @@ from discord_bot.commands.holidays import (  # noqa: E402
 from discord_bot.commands.issues import handle_issue_command  # noqa: E402
 from discord_bot.commands.journals import create_journal  # noqa: E402
 from discord_bot.commands.summary import summary  # noqa: E402
+from discord_bot.issue_sync import SYNC_SECONDS, run_sync  # noqa: E402
 
 from .utils import get_date_from_message, parse_absence_date  # noqa: E402
 
@@ -37,6 +39,21 @@ EDIT_DELETE_ENABLED_CHANNELS = [
 
 
 class MyClient(discord.Client):
+    async def setup_hook(self):
+        self.sync_issues.start()
+
+    # sends issue changes to github and posts new github issues in discord
+    @tasks.loop(seconds=SYNC_SECONDS)
+    async def sync_issues(self):
+        channel = self.get_channel(ENV.ISSUES_DISCORD_CHANNEL_ID)
+        await run_sync(
+            channel if isinstance(channel, discord.abc.Messageable) else None
+        )
+
+    @sync_issues.before_loop
+    async def before_sync_issues(self):
+        await self.wait_until_ready()
+
     async def on_ready(self):
         logger.info(f"Logged on as {self.user}!")
 
