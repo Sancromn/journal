@@ -54,9 +54,7 @@ def help_embed() -> discord.Embed:
         name="🏖️ Absence",
         value=(
             f"In {channel(ENV.ABSENCE_DISCORD_CHANNEL_ID, 'absences')}, post the date"
-            " as `YY-MM-DD` and a reason, e.g. `26-12-05 dentist appointment`."
-            f" The first {ENV.ABSENCES_ALLOWED_PER_MONTH} a month are paid (🫡),"
-            " the rest unpaid (❌)."
+            " you'll be away and why, e.g. `26-12-05 dentist appointment`."
         ),
         inline=False,
     )
