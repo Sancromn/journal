@@ -30,16 +30,60 @@ channel, the bot updates or deletes the matching record.
 ```
 issues <what's wrong> -<project>      report an issue, e.g. issues login broken -webapp
 feature <what you'd like> -<project>  request a feature, e.g. feature add dark mode -webapp
-list                                  issues and features assigned to you
-list -all                             all of them, with their project and assignee
+list                                  open issues and features assigned to you
+list -all                             all open ones, with their project and assignee
+close #4 / reopen #4                  close or reopen one (its reporter, the project owner or staff)
+github <username>                     save your GitHub username (send github alone to see it)
 
 Staff only:
 project add <project>                 add a project
 project remove <project>              remove a project and its issues
+project link <project> <owner/repo>   sync a project with a GitHub repo
+project unlink <project>              stop syncing it
 assign <project> @user                assign a project's issues to someone
 ```
 
 Send any other message in the channel to get this help.
+
+**GitHub sync (optional)**
+
+A project can be linked to a GitHub repository. Once it is linked, the
+project stays in sync with the repo in both directions:
+
+- `issues` and `feature` also open an issue on GitHub. Issues get the `bug`
+  label and features get the `enhancement` label. The GitHub issue is
+  assigned to the project owner.
+- A new issue opened on GitHub is posted in the issues channel within about
+  30 seconds.
+- `close` and `reopen` in Discord close and reopen the issue on GitHub.
+  Closing or reopening it on GitHub does the same in the journal.
+- `assign` also updates the assignee on GitHub.
+
+To set it up:
+
+1. Set `GITHUB_TOKEN`, `GITHUB_WEBHOOK_SECRET` and `GITHUB_WEBHOOK_URL` (see
+   [Configuration](#configuration)), then restart the app and the bot.
+2. Everyone runs `github <their-username>` once, so GitHub issues can be
+   assigned to them.
+3. Staff run `project link <project> <owner/repo>`. The bot imports the
+   repo's open issues and adds the webhook to the repo itself.
+
+If the bot can't add the webhook, add it by hand in the linked repo's
+**Settings → Webhooks → Add webhook**:
+
+| Field | Value |
+| --- | --- |
+| Payload URL | your `GITHUB_WEBHOOK_URL`, e.g. `https://journal.example.com/github/webhook/` |
+| Content type | `application/json` |
+| Secret | the same value as `GITHUB_WEBHOOK_SECRET` |
+| Events | **Let me select individual events** → **Issues** only |
+
+The webhook goes on each repo you link, not on this repository. If
+**Recent Deliveries** shows a `403`, the two secrets don't match.
+
+The bot sends changes to GitHub every 30 seconds. If GitHub is unreachable,
+nothing is lost: each item is saved in the journal first and sent again
+later. `project unlink` stops syncing in both directions.
 
 ### Web app
 
@@ -50,12 +94,15 @@ Everyone has to log in. Accounts are created in the Django admin.
   Other users only see their own.
 - **My journal** (`/journal/`): a timeline of journal entries with filters.
 - **Issues** (`/issues/`): a read-only list of issues and feature requests.
-  You can filter it by project, and by "mine" or "all".
+  You can filter it by project, by open or closed, and by "mine" or "all".
+  For linked projects it also shows the GitHub issue.
 - **Monthly** (`/monthly/`, staff only): everyone's journals and absences
   for any month.
 - **Admin** (`/admin/`): manage users, timezones (through the user details),
   check-ins, absences, journals, holidays, projects, issues, tokens and
   outgoing webhooks. It has DjangoQL search.
+- **GitHub webhook** (`/github/webhook/`): receives issue events from linked
+  repos. Requests without a valid signature are rejected.
 
 Every new check-in, absence, journal or holiday is also posted to each URL
 listed under **Webhooks** in the admin.
@@ -76,6 +123,9 @@ All settings are read from a `.env` file. Start with a copy of
 | `WEEKLY_OFF_DAYS` | Weekly days off, comma-separated, where `0` is Monday and `6` is Sunday. Default `5,6`. |
 | `ABSENCES_ALLOWED_PER_MONTH` | Paid absences per month. Default `2`. |
 | `HOST_PORT` | Docker only: the host port for the web app. Default `8010`. |
+| `GITHUB_TOKEN` | GitHub token for the sync. Leave it empty to turn the sync off. A fine-grained token needs **Issues: read and write** and **Webhooks: read and write** on the linked repos. |
+| `GITHUB_WEBHOOK_SECRET` | A random string, e.g. from `openssl rand -hex 32`. GitHub signs webhook calls with it. |
+| `GITHUB_WEBHOOK_URL` | The public URL of the webhook, e.g. `https://journal.example.com/github/webhook/`. |
 
 ## Run with Docker
 
